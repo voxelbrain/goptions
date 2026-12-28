@@ -61,15 +61,19 @@ func newFlagset(name string, structValue reflect.Value, parent *FlagSet) *FlagSe
 		r.remainderFlag = parent.remainderFlag
 	}
 
-	var i int
-	// Parse Option fields
-	for i = 0; i < structValue.Type().NumField(); i++ {
+	var verbFields []int
+	// Parse options before building verbs so they inherit even a trailing Remainder.
+	for i := 0; i < structValue.Type().NumField(); i++ {
 		// Skip unexported fields
 		if StartsWithLowercase(structValue.Type().Field(i).Name) {
 			continue
 		}
 
 		fieldValue := structValue.Field(i)
+		if r.verbFlag != nil && fieldValue.Type().Name() != "Remainder" {
+			verbFields = append(verbFields, i)
+			continue
+		}
 		tag := structValue.Type().Field(i).Tag.Get("goptions")
 		flag, err := parseStructField(fieldValue, tag)
 
@@ -78,7 +82,7 @@ func newFlagset(name string, structValue reflect.Value, parent *FlagSet) *FlagSe
 		}
 		if fieldValue.Type().Name() == "Verbs" {
 			r.verbFlag = flag
-			break
+			continue
 		}
 		if fieldValue.Type().Name() == "Help" {
 			r.helpFlag = flag
@@ -93,7 +97,7 @@ func newFlagset(name string, structValue reflect.Value, parent *FlagSet) *FlagSe
 	}
 
 	// Parse verb fields
-	for i++; i < structValue.Type().NumField(); i++ {
+	for _, i := range verbFields {
 		once.Do(func() {
 			r.Verbs = make(map[string]*FlagSet)
 		})

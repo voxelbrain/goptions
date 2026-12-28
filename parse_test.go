@@ -450,3 +450,26 @@ func TestParse_DashAsRemainder(t *testing.T) {
 	}
 
 }
+
+func TestParse_RemainderAfterVerbs(t *testing.T) {
+	var options struct {
+		Verbs
+		List struct {
+			Verbs
+			Items struct {
+				Remainder
+			} `goptions:"items"`
+		} `goptions:"list"`
+		Rest Remainder
+	}
+
+	fs := NewFlagSet("goptions", &options)
+	if err := fs.Parse([]string{"list", "items", "one", "two"}); err != nil {
+		t.Fatal(err)
+	}
+	if options.Verbs != "list" || options.List.Verbs != "items" ||
+		len(options.Rest) != 2 || options.Rest[0] != "one" || options.Rest[1] != "two" ||
+		len(options.List.Items.Remainder) != 0 {
+		t.Fatalf("Unexpected value: %+v", options)
+	}
+}
